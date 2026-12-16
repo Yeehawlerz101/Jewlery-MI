@@ -8,6 +8,7 @@ export const SITE_CONFIG = {
   returnDays: 30,
   navCategories: [
     { label: 'All Jewelry', href: '/shop', category: '' },
+    { label: 'Cut Finder', href: '/finder', category: '' },
     { label: 'Earrings', href: '/collections/earrings', category: 'Earrings' },
     { label: 'Necklaces', href: '/collections/necklaces', category: 'Necklaces' },
     { label: 'Rings', href: '/collections/rings', category: 'Rings' },

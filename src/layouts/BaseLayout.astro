@@ -1,6 +1,7 @@
 ---
 import '@/styles/global.css';
 import { SITE_CONFIG, getSnipcartApiKey } from '@/config/site';
+import { withBase } from '@/lib/url';
 import AnnouncementBar from '@/components/layout/AnnouncementBar.svelte';
 import Header from '@/components/layout/Header.astro';
 import Footer from '@/components/layout/Footer.astro';
@@ -27,6 +28,7 @@ const snipcartKey = getSnipcartApiKey();
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

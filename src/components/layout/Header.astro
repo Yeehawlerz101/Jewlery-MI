@@ -28,7 +28,7 @@ const currentPath = Astro.url.pathname;
         {SITE_CONFIG.navCategories.map((item) => {
           const targetHref = withBase(item.href);
           const isActive =
-            item.href === '/shop'
+            item.href === '/shop' || item.href === '/finder'
               ? currentPath === targetHref
               : item.href.startsWith('/collections/') && currentPath === targetHref;
           return (

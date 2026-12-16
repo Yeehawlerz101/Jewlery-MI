@@ -1,13 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import CutShapeBar from '@/components/catalog/CutShapeBar.svelte';
   import ProductCard from '@/components/catalog/ProductCard.svelte';
   import ZagAccordion from '@/components/ui/ZagAccordion.svelte';
   import ZagDialog from '@/components/ui/ZagDialog.svelte';
   import ZagSelect from '@/components/ui/ZagSelect.svelte';
   import ZagSlider from '@/components/ui/ZagSlider.svelte';
   import { fetchCatalogIndex } from '@/lib/catalogClient';
+  import { countFacetMatches, filterAndSortCatalog } from '@/lib/catalogFilter';
   import { formatPrice } from '@/lib/pricing';
   import type { CatalogIndexFile, SortOption } from '@/lib/schemas';
+  import { withBase } from '@/lib/url';
   import {
     $activeFilterCount as activeFilterCount,
     $filters as filters,
@@ -15,6 +18,8 @@
     hydrateFiltersFromUrl,
     resetFilters,
     setBooleanFilter,
+    setCaratRange,
+    setFacetValues,
     setPage,
     setPriceRange,
     setSearch,
@@ -59,42 +64,14 @@
     }
   });
 
-  const filteredItems = $derived.by(() => {
-    if (!catalog) return [];
-    const f = $filters;
-    const q = f.q.trim().toLowerCase();
-    const terms = q ? q.split(/\s+/) : [];
-
-    const out = catalog.items.filter((item) => {
-      if (f.readyToShip && !item.readyToShip) return false;
-      if (f.ringSizable && !item.ringSizable) return false;
-      if (f.category.length > 0 && !f.category.includes(item.productType)) return false;
-      if (f.stoneGroup.length > 0 && !f.stoneGroup.includes(item.stoneGroup)) return false;
-      if (f.stoneOrigin.length > 0 && !f.stoneOrigin.includes(item.stoneOrigin)) return false;
-      if (f.line.length > 0 && !f.line.includes(item.line)) return false;
-      if (f.metal.length > 0 && !f.metal.some((m) => item.metals.includes(m))) return false;
-      if (f.priceMin !== null && item.maxPrice < f.priceMin) return false;
-      if (f.priceMax !== null && item.minPrice > f.priceMax) return false;
-
-      if (terms.length > 0) {
-        const hay = `${item.title} ${item.series} ${item.productType} ${item.subCategory} ${item.primaryStone} ${item.metals.join(' ')}`.toLowerCase();
-        if (!terms.every((t) => hay.includes(t))) return false;
-      }
-      return true;
-    });
-
-    if (f.sort === 'price-asc') {
-      out.sort((a, b) => a.minPrice - b.minPrice);
-    } else if (f.sort === 'price-desc') {
-      out.sort((a, b) => b.minPrice - a.minPrice);
-    } else if (f.sort === 'lead-time') {
-      out.sort((a, b) => a.minLeadTimeDays - b.minLeadTimeDays || b.inStockCount - a.inStockCount);
-    } else if (f.sort === 'variants') {
-      out.sort((a, b) => b.variantCount - a.variantCount);
-    }
-
-    return out;
-  });
+  const filteredItems = $derived(catalog ? filterAndSortCatalog(catalog.items, $filters) : []);
+  const shapeCounts = $derived(catalog ? countFacetMatches(catalog.items, $filters, 'shape') : new Map());
+  const shapeOptions = $derived(
+    (catalog?.facets.stoneShapes ?? []).map((s) => ({
+      value: s.value,
+      count: shapeCounts.get(s.value) ?? 0,
+    }))
+  );
 
   const totalPages = $derived(Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE)));
   const currentPage = $derived(Math.min($filters.page, totalPages));
@@ -105,6 +82,11 @@
   const sliderValue = $derived<[number, number]>([
     $filters.priceMin ?? catalog?.priceBounds.min ?? 0,
     $filters.priceMax ?? catalog?.priceBounds.max ?? 10000,
+  ]);
+
+  const caratSliderValue = $derived<[number, number]>([
+    $filters.caratMin ?? catalog?.caratBounds.min ?? 0,
+    $filters.caratMax ?? catalog?.caratBounds.max ?? 12,
   ]);
 
   function handlePageChange(next: number) {
@@ -168,6 +150,23 @@
         />
       </div>
 
+      <!-- Carat Weight Slider (Zag.js) -->
+      <div class="rounded-lg border border-zinc-200 bg-white p-3.5">
+        <ZagSlider
+          label="Carat Weight"
+          min={catalog.caratBounds.min}
+          max={catalog.caratBounds.max}
+          value={caratSliderValue}
+          step={0.05}
+          formatValue={(v) => `${v.toFixed(2)} ct`}
+          onValueCommit={([min, max]) => {
+            const resetMin = min <= catalog!.caratBounds.min ? null : Number(min.toFixed(2));
+            const resetMax = max >= catalog!.caratBounds.max ? null : Number(max.toFixed(2));
+            setCaratRange(resetMin, resetMax);
+          }}
+        />
+      </div>
+
       <!-- Facet Accordions (Zag.js) -->
       {#snippet categoryFacet()}
         <div class="space-y-2">
@@ -181,6 +180,25 @@
                   class="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-950"
                 />
                 <span>{opt.value}</span>
+              </span>
+              <span class="font-mono text-[10px] text-zinc-400">{opt.count}</span>
+            </label>
+          {/each}
+        </div>
+      {/snippet}
+
+      {#snippet styleFacet()}
+        <div class="max-h-56 space-y-2 overflow-y-auto pr-1">
+          {#each catalog!.facets.styleTags.slice(0, 16) as opt (opt.value)}
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-xs">
+              <span class="flex items-center gap-2 text-zinc-700">
+                <input
+                  type="checkbox"
+                  checked={$filters.style.includes(opt.value)}
+                  onchange={() => toggleFilter('style', opt.value)}
+                  class="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-950"
+                />
+                <span class="truncate">{opt.value}</span>
               </span>
               <span class="font-mono text-[10px] text-zinc-400">{opt.count}</span>
             </label>
@@ -207,6 +225,50 @@
               <span class="font-mono text-[10px] text-zinc-400">{opt.count}</span>
             </label>
           {/each}
+        </div>
+      {/snippet}
+
+      {#snippet diamondGradingFacet()}
+        <div class="space-y-3">
+          <div class="space-y-1.5">
+            <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Clarity</span>
+            <div class="flex flex-wrap gap-1.5">
+              {#each catalog!.facets.clarityGrades as cl (cl.value)}
+                {@const active = $filters.clarity.includes(cl.value)}
+                <button
+                  type="button"
+                  onclick={() => toggleFilter('clarity', cl.value)}
+                  class={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                    active
+                      ? 'border-zinc-950 bg-zinc-950 text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
+                  }`}
+                >
+                  {cl.value} ({cl.count})
+                </button>
+              {/each}
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Color</span>
+            <div class="flex flex-wrap gap-1.5">
+              {#each catalog!.facets.colorGrades as co (co.value)}
+                {@const active = $filters.color.includes(co.value)}
+                <button
+                  type="button"
+                  onclick={() => toggleFilter('color', co.value)}
+                  class={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                    active
+                      ? 'border-zinc-950 bg-zinc-950 text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
+                  }`}
+                >
+                  {co.value} ({co.count})
+                </button>
+              {/each}
+            </div>
+          </div>
         </div>
       {/snippet}
 
@@ -271,7 +333,9 @@
         defaultValue={['category', 'metal', 'origin']}
         items={[
           { value: 'category', title: 'Category', meta: String(catalog.facets.categories.length), snippet: categoryFacet },
+          { value: 'style', title: 'Setting Style', meta: String(Math.min(16, catalog.facets.styleTags.length)), snippet: styleFacet },
           { value: 'metal', title: 'Metal Purity', meta: String(catalog.facets.metals.length), snippet: metalFacet },
+          { value: 'grading', title: 'Diamond 4Cs Grading', snippet: diamondGradingFacet },
           { value: 'origin', title: 'Stone Origin', snippet: stoneOriginFacet },
           { value: 'stone', title: 'Stone Type', meta: String(catalog.facets.stoneGroups.length), snippet: stoneGroupFacet },
           { value: 'line', title: 'Collection Line', snippet: lineFacet },
@@ -295,6 +359,13 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
+      <a
+        href={withBase('/finder')}
+        class="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-3 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-400 hover:bg-white"
+      >
+        <span>Stone &amp; Cut Finder →</span>
+      </a>
+
       <button
         type="button"
         onclick={() => mobileFiltersOpen.set(true)}
@@ -326,7 +397,7 @@
   <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[260px_1fr]">
     <!-- Desktop Sidebar -->
     <aside class="hidden lg:block">
-      <div class="sticky top-24 space-y-4">
+      <div class="sticky top-20 max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto pr-2">
         <div class="flex items-center justify-between">
           <span class="text-xs font-semibold uppercase tracking-wider text-zinc-950">Filters</span>
           {#if $activeFilterCount > 0}
@@ -345,6 +416,19 @@
 
     <!-- Results Column -->
     <div class="min-w-0 space-y-5">
+      <!-- Visual Cut / Shape Selector Bar -->
+      {#if catalog && shapeOptions.length > 0}
+        <div class="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3.5">
+          <CutShapeBar
+            compact={true}
+            shapes={shapeOptions}
+            selected={$filters.shape}
+            onToggle={(sh) => toggleFilter('shape', sh)}
+            onClear={() => setFacetValues('shape', [])}
+          />
+        </div>
+      {/if}
+
       <!-- Result Count & Active Chips -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="font-mono text-xs text-zinc-500">
@@ -384,6 +468,24 @@
                 Sizable Rings ×
               </button>
             {/if}
+            {#each $filters.shape as sh (sh)}
+              <button
+                type="button"
+                onclick={() => toggleFilter('shape', sh)}
+                class="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-medium text-zinc-800 hover:border-zinc-400"
+              >
+                Cut: {sh} ×
+              </button>
+            {/each}
+            {#each $filters.style as st (st)}
+              <button
+                type="button"
+                onclick={() => toggleFilter('style', st)}
+                class="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-medium text-zinc-800 hover:border-zinc-400"
+              >
+                {st} ×
+              </button>
+            {/each}
             {#each $filters.category as c (c)}
               <button
                 type="button"
@@ -400,6 +502,24 @@
                 class="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-medium text-zinc-800 hover:border-zinc-400"
               >
                 {m} ×
+              </button>
+            {/each}
+            {#each $filters.clarity as cl (cl)}
+              <button
+                type="button"
+                onclick={() => toggleFilter('clarity', cl)}
+                class="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-medium text-zinc-800 hover:border-zinc-400"
+              >
+                Clarity: {cl} ×
+              </button>
+            {/each}
+            {#each $filters.color as co (co)}
+              <button
+                type="button"
+                onclick={() => toggleFilter('color', co)}
+                class="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-medium text-zinc-800 hover:border-zinc-400"
+              >
+                Color: {co} ×
               </button>
             {/each}
             {#each $filters.stoneOrigin as o (o)}
@@ -429,6 +549,15 @@
                 {formatPrice(sliderValue[0])}–{formatPrice(sliderValue[1])} ×
               </button>
             {/if}
+            {#if $filters.caratMin !== null || $filters.caratMax !== null}
+              <button
+                type="button"
+                onclick={() => setCaratRange(null, null)}
+                class="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-zinc-800 hover:border-zinc-400"
+              >
+                {caratSliderValue[0].toFixed(2)}–{caratSliderValue[1].toFixed(2)} ct ×
+              </button>
+            {/if}
             <button
               type="button"
               onclick={() => resetFilters()}
@@ -454,7 +583,7 @@
       {:else if pagedItems.length === 0}
         <div class="flex flex-col items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50/50 px-6 py-16 text-center">
           <h3 class="text-sm font-semibold text-zinc-950">No pieces match these filters</h3>
-          <p class="mt-1 text-xs text-zinc-500">Try widening your price range or clearing a metal/stone filter.</p>
+          <p class="mt-1 text-xs text-zinc-500">Try widening your price or carat range, or clearing a cut/metal filter.</p>
           <button
             type="button"
             onclick={() => resetFilters()}

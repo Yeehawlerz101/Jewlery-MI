@@ -18,9 +18,15 @@ function toIndexItem(p: ProductFamily): CatalogIndexItem {
     productType: p.productType,
     line: p.line,
     subCategory: p.subCategory,
+    styleTag: p.styleTag,
     primaryStone: p.primaryStone,
     stoneOrigin: p.stoneOrigin,
     stoneGroup: p.stoneGroup,
+    stoneShapes: p.stoneShapes,
+    clarityGrades: p.clarityGrades,
+    colorGrades: p.colorGrades,
+    minCarat: p.minCarat,
+    maxCarat: p.maxCarat,
     minPrice: p.minPrice,
     maxPrice: p.maxPrice,
     readyToShip: p.readyToShip,
@@ -100,16 +106,22 @@ for (const p of families) {
 
           <div class="flex flex-wrap items-center gap-3 pt-1">
             <a
-              href={withBase('/shop')}
+              href={withBase('/finder')}
               class="inline-flex h-11 items-center justify-center rounded-md bg-zinc-950 px-6 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-zinc-800"
             >
-              Explore Full Catalog →
+              Stone &amp; Cut Finder →
+            </a>
+            <a
+              href={withBase('/shop')}
+              class="inline-flex h-11 items-center justify-center rounded-md border border-zinc-200 bg-white px-5 text-xs font-semibold text-zinc-950 shadow-xs transition-colors hover:border-zinc-400 hover:bg-zinc-50"
+            >
+              Explore Full Catalog
             </a>
             <a
               href={withBase('/shop?readyToShip=true')}
               class="inline-flex h-11 items-center justify-center rounded-md border border-zinc-200 bg-white px-5 text-xs font-semibold text-zinc-950 shadow-xs transition-colors hover:border-zinc-400 hover:bg-zinc-50"
             >
-              Shop Ready to Ship
+              Ready to Ship
             </a>
           </div>
 

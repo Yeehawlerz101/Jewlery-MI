@@ -170,6 +170,48 @@ function buildFamilyTitle(groupDesc, productType, primaryStone) {
   return `${primaryStone} ${base}`;
 }
 
+function parseCarat(str) {
+  if (!str) return null;
+  const m = str.match(/(\d+)\s+(\d+)\/(\d+)\s*ctw?/i);
+  if (m) {
+    const v = parseInt(m[1], 10) + parseInt(m[2], 10) / parseInt(m[3], 10);
+    return v > 0 && v <= 20 ? Number(v.toFixed(2)) : null;
+  }
+  const f = str.match(/(\d+)\/(\d+)\s*ctw?/i);
+  if (f) {
+    const v = parseInt(f[1], 10) / parseInt(f[2], 10);
+    return v > 0 && v <= 20 ? Number(v.toFixed(2)) : null;
+  }
+  const d = str.match(/(\d*\.?\d+)\s*ctw?/i);
+  if (d) {
+    const v = parseFloat(d[1]);
+    return Number.isFinite(v) && v > 0 && v <= 20 ? Number(v.toFixed(2)) : null;
+  }
+  return null;
+}
+
+function normalizeClarity(raw) {
+  const s = (raw || '').toUpperCase();
+  if (!s || s === 'NONE' || s === 'N/A') return null;
+  if (s.includes('VVS') || s.includes('VS')) return 'VS';
+  if (s.includes('SI1')) return 'SI1-SI2';
+  if (s.includes('SI2') || s.includes('SI3')) return 'SI2-SI3';
+  if (s === 'SI' || s.startsWith('SI,') || s.startsWith('SI ')) return 'SI1-SI2';
+  if (s.includes('I1') || s.includes('I2') || s.includes('I3')) return 'I1-I3';
+  return null;
+}
+
+function normalizeColor(colRaw, clarRaw) {
+  const s = `${colRaw || ''} ${clarRaw || ''}`.toUpperCase();
+  if (s.includes('F+') || s.includes('FG') || s.includes('F-G') || s.includes('D-E') || s.includes('E-F')) return 'F-G';
+  if (s.includes('GHI') || s.includes('G-I')) return 'G-I';
+  if (s.includes('G-H') || s.includes('GH') || s.includes('G+') || s.includes('H+')) return 'G-H';
+  return null;
+}
+
+const CLARITY_ORDER = ['VS', 'SI1-SI2', 'SI2-SI3', 'I1-I3'];
+const COLOR_ORDER = ['F-G', 'G-H', 'G-I'];
+
 function collectImages(row, idx) {
   const cols = [
     'FullySetImage1',
@@ -240,6 +282,11 @@ const ProductFamilySchema = z.object({
   primaryStone: z.string(),
   stoneOrigin: z.enum(['Natural', 'Lab-Grown', 'Cultured', 'Metal Only', 'Other']),
   stoneGroup: z.string(),
+  stoneShapes: z.array(z.string()),
+  clarityGrades: z.array(z.string()),
+  colorGrades: z.array(z.string()),
+  minCarat: z.number().nonnegative().nullable(),
+  maxCarat: z.number().nonnegative().nullable(),
   minPrice: z.number().positive(),
   maxPrice: z.number().positive(),
   inStockCount: z.number().int().nonnegative(),
@@ -438,8 +485,14 @@ function main() {
   const stoneGroupCounts = new Map();
   const stoneOriginCounts = new Map();
   const lineCounts = new Map();
+  const shapeCounts = new Map();
+  const styleTagCounts = new Map();
+  const clarityCounts = new Map();
+  const colorCounts = new Map();
   let globalMinPrice = Infinity;
   let globalMaxPrice = 0;
+  let globalMinCarat = Infinity;
+  let globalMaxCarat = 0;
   let zodErrors = 0;
 
   for (const g of groups.values()) {
@@ -472,6 +525,11 @@ function main() {
 
     const swatchMap = new Map();
     const metalFamiliesSet = new Set();
+    const stoneShapesSet = new Set();
+    const claritySet = new Set();
+    const colorSet = new Set();
+    let minCarat = Infinity;
+    let maxCarat = 0;
     let minPrice = Infinity;
     let maxPrice = 0;
     let inStockCount = 0;
@@ -486,6 +544,16 @@ function main() {
       if (v.ringSizable) ringSizable = true;
       if (v.video) hasVideo = true;
       if (v.leadTimeDays < minLeadTimeDays) minLeadTimeDays = v.leadTimeDays;
+      if (v.stoneShape && v.stoneShape !== 'None') stoneShapesSet.add(v.stoneShape);
+      const cl = normalizeClarity(v.diamondClarity);
+      if (cl) claritySet.add(cl);
+      const co = normalizeColor(v.diamondColor, v.diamondClarity);
+      if (co) colorSet.add(co);
+      const ct = parseCarat(v.caratWeight) ?? parseCarat(v.title);
+      if (ct !== null) {
+        if (ct < minCarat) minCarat = ct;
+        if (ct > maxCarat) maxCarat = ct;
+      }
 
       metalFamiliesSet.add(v.metalFamily);
       if (!swatchMap.has(v.metal)) {
@@ -507,6 +575,11 @@ function main() {
     const readyToShip = inStockCount > 0;
     const metals = [...metalFamiliesSet];
     const metalSwatches = [...swatchMap.values()].slice(0, 8);
+    const stoneShapes = [...stoneShapesSet];
+    const clarityGrades = CLARITY_ORDER.filter((x) => claritySet.has(x));
+    const colorGrades = COLOR_ORDER.filter((x) => colorSet.has(x));
+    const famMinCarat = minCarat === Infinity ? null : minCarat;
+    const famMaxCarat = maxCarat === 0 ? null : maxCarat;
 
     const family = {
       slug,
@@ -520,6 +593,11 @@ function main() {
       primaryStone: g.stoneInfo.primaryStone,
       stoneOrigin: g.stoneInfo.origin,
       stoneGroup: g.stoneInfo.group,
+      stoneShapes,
+      clarityGrades,
+      colorGrades,
+      minCarat: famMinCarat,
+      maxCarat: famMaxCarat,
       minPrice,
       maxPrice,
       inStockCount,
@@ -558,6 +636,8 @@ function main() {
     // Track facets & bounds
     if (minPrice < globalMinPrice) globalMinPrice = minPrice;
     if (maxPrice > globalMaxPrice) globalMaxPrice = maxPrice;
+    if (famMinCarat !== null && famMinCarat < globalMinCarat) globalMinCarat = famMinCarat;
+    if (famMaxCarat !== null && famMaxCarat > globalMaxCarat) globalMaxCarat = famMaxCarat;
 
     categoryCounts.set(g.productType, (categoryCounts.get(g.productType) || 0) + 1);
     for (const mf of metals) {
@@ -567,6 +647,10 @@ function main() {
     stoneGroupCounts.set(g.stoneInfo.group, (stoneGroupCounts.get(g.stoneInfo.group) || 0) + 1);
     stoneOriginCounts.set(g.stoneInfo.origin, (stoneOriginCounts.get(g.stoneInfo.origin) || 0) + 1);
     lineCounts.set(g.line, (lineCounts.get(g.line) || 0) + 1);
+    for (const sh of stoneShapes) shapeCounts.set(sh, (shapeCounts.get(sh) || 0) + 1);
+    if (g.styleTag) styleTagCounts.set(g.styleTag, (styleTagCounts.get(g.styleTag) || 0) + 1);
+    for (const cl of clarityGrades) clarityCounts.set(cl, (clarityCounts.get(cl) || 0) + 1);
+    for (const co of colorGrades) colorCounts.set(co, (colorCounts.get(co) || 0) + 1);
 
     indexItems.push({
       slug,
@@ -575,9 +659,15 @@ function main() {
       productType: g.productType,
       line: g.line,
       subCategory: g.subCategory,
+      styleTag: g.styleTag,
       primaryStone: g.stoneInfo.primaryStone,
       stoneOrigin: g.stoneInfo.origin,
       stoneGroup: g.stoneInfo.group,
+      stoneShapes,
+      clarityGrades,
+      colorGrades,
+      minCarat: famMinCarat,
+      maxCarat: famMaxCarat,
       minPrice,
       maxPrice,
       readyToShip,
@@ -618,6 +708,10 @@ function main() {
       min: globalMinPrice === Infinity ? 0 : globalMinPrice,
       max: globalMaxPrice,
     },
+    caratBounds: {
+      min: globalMinCarat === Infinity ? 0 : globalMinCarat,
+      max: globalMaxCarat || 12,
+    },
     facets: {
       categories: toSortedFacet(categoryCounts),
       metals: [...metalCounts.entries()]
@@ -626,6 +720,10 @@ function main() {
       stoneGroups: toSortedFacet(stoneGroupCounts),
       stoneOrigins: toSortedFacet(stoneOriginCounts),
       lines: toSortedFacet(lineCounts),
+      stoneShapes: toSortedFacet(shapeCounts),
+      styleTags: toSortedFacet(styleTagCounts),
+      clarityGrades: CLARITY_ORDER.filter((v) => clarityCounts.has(v)).map((v) => ({ value: v, count: clarityCounts.get(v) })),
+      colorGrades: COLOR_ORDER.filter((v) => colorCounts.has(v)).map((v) => ({ value: v, count: colorCounts.get(v) })),
     },
     items: indexItems,
   };

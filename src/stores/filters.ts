@@ -13,8 +13,12 @@ export const $activeFilterCount = computed($filters, (f) => {
   count += f.stoneGroup.length;
   count += f.stoneOrigin.length;
   count += f.line.length;
-  if (f.priceMin !== null) count++;
-  if (f.priceMax !== null) count++;
+  count += f.shape.length;
+  count += f.style.length;
+  count += f.clarity.length;
+  count += f.color.length;
+  if (f.priceMin !== null || f.priceMax !== null) count++;
+  if (f.caratMin !== null || f.caratMax !== null) count++;
   if (f.readyToShip) count++;
   if (f.ringSizable) count++;
   return count;
@@ -31,12 +35,39 @@ function parseMulti(params: URLSearchParams, key: string): string[] {
   return [...new Set(vals)];
 }
 
+export function buildFilterQueryString(f: FilterState): string {
+  const params = new URLSearchParams();
+
+  if (f.q.trim()) params.set('q', f.q.trim());
+  for (const c of f.category) params.append('category', c);
+  for (const m of f.metal) params.append('metal', m);
+  for (const s of f.stoneGroup) params.append('stoneGroup', s);
+  for (const o of f.stoneOrigin) params.append('stoneOrigin', o);
+  for (const l of f.line) params.append('line', l);
+  for (const sh of f.shape) params.append('shape', sh);
+  for (const st of f.style) params.append('style', st);
+  for (const cl of f.clarity) params.append('clarity', cl);
+  for (const co of f.color) params.append('color', co);
+  if (f.priceMin !== null) params.set('priceMin', String(f.priceMin));
+  if (f.priceMax !== null) params.set('priceMax', String(f.priceMax));
+  if (f.caratMin !== null) params.set('caratMin', String(f.caratMin));
+  if (f.caratMax !== null) params.set('caratMax', String(f.caratMax));
+  if (f.readyToShip) params.set('readyToShip', 'true');
+  if (f.ringSizable) params.set('ringSizable', 'true');
+  if (f.sort !== 'featured') params.set('sort', f.sort);
+  if (f.page > 1) params.set('page', String(f.page));
+
+  return params.toString();
+}
+
 export function hydrateFiltersFromUrl(preset?: Partial<FilterState>): void {
   if (typeof window === 'undefined') return;
   const params = new URLSearchParams(window.location.search);
 
   const rawPriceMin = params.get('priceMin');
   const rawPriceMax = params.get('priceMax');
+  const rawCaratMin = params.get('caratMin');
+  const rawCaratMax = params.get('caratMax');
   const rawSort = params.get('sort') || preset?.sort || 'featured';
   const validSort = SortOptionSchema.safeParse(rawSort);
 
@@ -47,8 +78,14 @@ export function hydrateFiltersFromUrl(preset?: Partial<FilterState>): void {
     stoneGroup: params.has('stoneGroup') ? parseMulti(params, 'stoneGroup') : (preset?.stoneGroup ?? []),
     stoneOrigin: params.has('stoneOrigin') ? parseMulti(params, 'stoneOrigin') : (preset?.stoneOrigin ?? []),
     line: params.has('line') ? parseMulti(params, 'line') : (preset?.line ?? []),
+    shape: params.has('shape') ? parseMulti(params, 'shape') : (preset?.shape ?? []),
+    style: params.has('style') ? parseMulti(params, 'style') : (preset?.style ?? []),
+    clarity: params.has('clarity') ? parseMulti(params, 'clarity') : (preset?.clarity ?? []),
+    color: params.has('color') ? parseMulti(params, 'color') : (preset?.color ?? []),
     priceMin: rawPriceMin !== null && rawPriceMin !== '' ? Number(rawPriceMin) : (preset?.priceMin ?? null),
     priceMax: rawPriceMax !== null && rawPriceMax !== '' ? Number(rawPriceMax) : (preset?.priceMax ?? null),
+    caratMin: rawCaratMin !== null && rawCaratMin !== '' ? Number(rawCaratMin) : (preset?.caratMin ?? null),
+    caratMax: rawCaratMax !== null && rawCaratMax !== '' ? Number(rawCaratMax) : (preset?.caratMax ?? null),
     readyToShip: params.has('readyToShip') ? params.get('readyToShip') === 'true' : (preset?.readyToShip ?? false),
     ringSizable: params.has('ringSizable') ? params.get('ringSizable') === 'true' : (preset?.ringSizable ?? false),
     sort: validSort.success ? validSort.data : 'featured',
@@ -62,34 +99,33 @@ export function hydrateFiltersFromUrl(preset?: Partial<FilterState>): void {
 
 export function syncFiltersToUrl(): void {
   if (typeof window === 'undefined') return;
-  const f = $filters.get();
-  const params = new URLSearchParams();
-
-  if (f.q.trim()) params.set('q', f.q.trim());
-  for (const c of f.category) params.append('category', c);
-  for (const m of f.metal) params.append('metal', m);
-  for (const s of f.stoneGroup) params.append('stoneGroup', s);
-  for (const o of f.stoneOrigin) params.append('stoneOrigin', o);
-  for (const l of f.line) params.append('line', l);
-  if (f.priceMin !== null) params.set('priceMin', String(f.priceMin));
-  if (f.priceMax !== null) params.set('priceMax', String(f.priceMax));
-  if (f.readyToShip) params.set('readyToShip', 'true');
-  if (f.ringSizable) params.set('ringSizable', 'true');
-  if (f.sort !== 'featured') params.set('sort', f.sort);
-  if (f.page > 1) params.set('page', String(f.page));
-
-  const query = params.toString();
+  const query = buildFilterQueryString($filters.get());
   const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
   window.history.replaceState({}, '', nextUrl);
 }
 
-type ArrayFacetKey = 'category' | 'metal' | 'stoneGroup' | 'stoneOrigin' | 'line';
+export type ArrayFacetKey =
+  | 'category'
+  | 'metal'
+  | 'stoneGroup'
+  | 'stoneOrigin'
+  | 'line'
+  | 'shape'
+  | 'style'
+  | 'clarity'
+  | 'color';
 
 export function toggleFilter(key: ArrayFacetKey, value: string): void {
   const current = $filters.get()[key];
   const exists = current.includes(value);
   const next = exists ? current.filter((v) => v !== value) : [...current, value];
   $filters.setKey(key, next);
+  $filters.setKey('page', 1);
+  syncFiltersToUrl();
+}
+
+export function setFacetValues(key: ArrayFacetKey, values: string[]): void {
+  $filters.setKey(key, values);
   $filters.setKey('page', 1);
   syncFiltersToUrl();
 }
@@ -103,6 +139,13 @@ export function setBooleanFilter(key: 'readyToShip' | 'ringSizable', value: bool
 export function setPriceRange(min: number | null, max: number | null): void {
   $filters.setKey('priceMin', min);
   $filters.setKey('priceMax', max);
+  $filters.setKey('page', 1);
+  syncFiltersToUrl();
+}
+
+export function setCaratRange(min: number | null, max: number | null): void {
+  $filters.setKey('caratMin', min);
+  $filters.setKey('caratMax', max);
   $filters.setKey('page', 1);
   syncFiltersToUrl();
 }

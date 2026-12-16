@@ -1,0 +1,9 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import StoneFinder from '@/components/finder/StoneFinder.svelte';
+import { SITE_CONFIG } from '@/config/site';
+---
+
+<BaseLayout title={`Stone & Cut Finder · ${SITE_CONFIG.brandName}`}>
+  <StoneFinder client:load />
+</BaseLayout>

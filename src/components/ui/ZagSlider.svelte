@@ -9,6 +9,7 @@
     value: [number, number];
     step?: number;
     label?: string;
+    formatValue?: (val: number) => string;
     onValueCommit: (value: [number, number]) => void;
   }
 
@@ -18,10 +19,12 @@
     value,
     step = 25,
     label = 'Price Range',
+    formatValue = formatPrice,
     onValueCommit,
   }: Props = $props();
 
   const uid = $props.id();
+  let commitTimer: ReturnType<typeof setTimeout> | null = null;
 
   const service = useMachine(slider.machine, () => ({
     id: uid,
@@ -30,7 +33,15 @@
     step,
     value,
     minStepsBetweenThumbs: 1,
+    onValueChange(details) {
+      if (details.value.length >= 2) {
+        if (commitTimer) clearTimeout(commitTimer);
+        const next: [number, number] = [details.value[0], details.value[1]];
+        commitTimer = setTimeout(() => onValueCommit(next), 140);
+      }
+    },
     onValueChangeEnd(details) {
+      if (commitTimer) clearTimeout(commitTimer);
       if (details.value.length >= 2) {
         onValueCommit([details.value[0], details.value[1]]);
       }
@@ -44,7 +55,7 @@
   <div class="flex items-center justify-between text-xs">
     <span {...api.getLabelProps()} class="font-medium text-zinc-700">{label}</span>
     <span {...api.getValueTextProps()} class="font-mono text-zinc-900">
-      {formatPrice(api.value[0] ?? min)} – {formatPrice(api.value[1] ?? max)}
+      {formatValue(api.value[0] ?? min)} – {formatValue(api.value[1] ?? max)}
     </span>
   </div>
 
