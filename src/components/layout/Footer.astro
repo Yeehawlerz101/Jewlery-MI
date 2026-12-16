@@ -1,0 +1,66 @@
+---
+import { SITE_CONFIG, isSnipcartConfigured } from '@/config/site';
+import { withBase } from '@/lib/url';
+const snipcartLive = isSnipcartConfigured();
+---
+
+<footer class="mt-auto border-t border-zinc-200 bg-zinc-50">
+  <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 gap-10 md:grid-cols-4">
+      <div class="space-y-3 md:col-span-1">
+        <div class="flex items-center gap-2">
+          <span class="flex h-6 w-6 items-center justify-center rounded border border-zinc-950 bg-zinc-950 text-white">
+            <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2 2 9l10 13L22 9Z" />
+            </svg>
+          </span>
+          <span class="text-sm font-semibold tracking-tight text-zinc-950">{SITE_CONFIG.brandName}</span>
+        </div>
+        <p class="text-xs leading-relaxed text-zinc-500">
+          {SITE_CONFIG.description}
+        </p>
+        <div class="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1 font-mono text-[10px] text-zinc-600">
+          <span class={`h-1.5 w-1.5 rounded-full ${snipcartLive ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
+          {snipcartLive ? 'Live Checkout' : 'Demo Cart Mode'}
+        </div>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-950">Categories</h3>
+        <ul class="mt-3 space-y-2 text-xs text-zinc-600">
+          <li><a href={withBase('/collections/earrings')} class="hover:text-zinc-950">Earrings &amp; Studs</a></li>
+          <li><a href={withBase('/collections/necklaces')} class="hover:text-zinc-950">Necklaces &amp; Chains</a></li>
+          <li><a href={withBase('/collections/rings')} class="hover:text-zinc-950">Solitaire &amp; Fashion Rings</a></li>
+          <li><a href={withBase('/collections/pendants')} class="hover:text-zinc-950">Gemstone Pendants</a></li>
+          <li><a href={withBase('/collections/bracelets')} class="hover:text-zinc-950">Tennis &amp; Chain Bracelets</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-950">Curated Edits</h3>
+        <ul class="mt-3 space-y-2 text-xs text-zinc-600">
+          <li><a href={withBase('/shop?readyToShip=true')} class="hover:text-zinc-950">Ready to Ship (1-Day)</a></li>
+          <li><a href={withBase('/shop?stoneGroup=Natural+Diamond')} class="hover:text-zinc-950">Natural Diamonds</a></li>
+          <li><a href={withBase('/shop?stoneOrigin=Lab-Grown')} class="hover:text-zinc-950">Lab-Grown Fine Jewelry</a></li>
+          <li><a href={withBase('/shop?metal=Platinum')} class="hover:text-zinc-950">Platinum Settings</a></li>
+          <li><a href={withBase('/shop?ringSizable=true')} class="hover:text-zinc-950">Sizable Rings</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-950">Guarantees</h3>
+        <ul class="mt-3 space-y-2 text-xs text-zinc-600">
+          <li>Complimentary shipping over ${SITE_CONFIG.freeShippingThreshold}</li>
+          <li>{SITE_CONFIG.returnDays}-day insured returns &amp; exchanges</li>
+          <li>Conflict-free natural &amp; lab-grown stones</li>
+          <li>Stamped solid 10K, 14K, 18K &amp; Platinum</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-10 flex flex-col items-start justify-between gap-3 border-t border-zinc-200 pt-6 text-[11px] text-zinc-500 sm:flex-row sm:items-center">
+      <p>&copy; {new Date().getFullYear()} {SITE_CONFIG.brandName}. All rights reserved.</p>
+      <p class="font-mono">Solid Gold · Platinum · Certified Stones</p>
+    </div>
+  </div>
+</footer>

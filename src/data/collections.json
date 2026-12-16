@@ -1,0 +1,50 @@
+[
+  {
+    "id": "ready-to-ship",
+    "slug": "ready-to-ship",
+    "title": "Ready to Ship",
+    "eyebrow": "Express Dispatch · 1-Day Lead Time",
+    "description": "In-stock fine jewelry curated for immediate insured dispatch.",
+    "filterQuery": "readyToShip=true"
+  },
+  {
+    "id": "natural-diamonds",
+    "slug": "natural-diamonds",
+    "title": "Natural Diamonds",
+    "eyebrow": "Conflict-Free · Certified Clarity",
+    "description": "Solitaires, line bracelets, and architectural diamond studs set in solid 14K & Platinum.",
+    "filterQuery": "stoneGroup=Natural+Diamond"
+  },
+  {
+    "id": "lab-grown-fine",
+    "slug": "lab-grown-fine",
+    "title": "Lab-Grown Fine",
+    "eyebrow": "Modern Origin · Precision Cut",
+    "description": "Chemically identical lab-grown diamonds, emeralds, sapphires, and rubies.",
+    "filterQuery": "stoneOrigin=Lab-Grown"
+  },
+  {
+    "id": "14k-gold-chains",
+    "slug": "14k-gold-chains",
+    "title": "14K Gold Chains",
+    "eyebrow": "Everyday Essentials · Solid Links",
+    "description": "Omega, cable, rope, box, and diamond-cut wheat chains in custom lengths.",
+    "filterQuery": "category=Necklaces&stoneOrigin=Metal+Only"
+  },
+  {
+    "id": "gemstone-solitaires",
+    "slug": "gemstone-solitaires",
+    "title": "Gemstone Solitaires",
+    "eyebrow": "Vivid Color · Birthstones & Rare Cuts",
+    "description": "Emerald, sapphire, morganite, opal, and garnet set in 14K yellow, white, and rose gold.",
+    "filterQuery": "category=Rings&stoneOrigin=Natural"
+  },
+  {
+    "id": "everyday-studs",
+    "slug": "everyday-studs",
+    "title": "Everyday Studs & Hoops",
+    "eyebrow": "Precision Settings · Lightweight Comfort",
+    "description": "Four-prong studs, pearl buttons, and hinged diamond hoops engineered for daily wear.",
+    "filterQuery": "category=Earrings"
+  }
+]

@@ -1,0 +1,337 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProductCard from '@/components/catalog/ProductCard.svelte';
+import { SITE_CONFIG } from '@/config/site';
+import { formatPrice } from '@/lib/pricing';
+import type { CatalogIndexItem, ProductFamily } from '@/lib/schemas';
+import { withBase } from '@/lib/url';
+
+const allProducts = await getCollection('products');
+const curatedCollections = await getCollection('collections');
+
+function toIndexItem(p: ProductFamily): CatalogIndexItem {
+  return {
+    slug: p.slug,
+    series: p.series,
+    title: p.title,
+    productType: p.productType,
+    line: p.line,
+    subCategory: p.subCategory,
+    primaryStone: p.primaryStone,
+    stoneOrigin: p.stoneOrigin,
+    stoneGroup: p.stoneGroup,
+    minPrice: p.minPrice,
+    maxPrice: p.maxPrice,
+    readyToShip: p.readyToShip,
+    inStockCount: p.inStockCount,
+    ringSizable: p.ringSizable,
+    hasVideo: p.hasVideo,
+    minLeadTimeDays: p.minLeadTimeDays,
+    metals: p.metals,
+    metalSwatches: p.metalSwatches,
+    defaultSku: p.defaultSku,
+    primaryImage: p.primaryImage,
+    secondaryImage: p.secondaryImage,
+    variantCount: p.variantCount,
+  };
+}
+
+const families = allProducts.map((e) => e.data);
+
+// Pick 4 diverse hero showcase pieces
+const heroCategories = ['Earrings', 'Necklaces', 'Rings', 'Bracelets'];
+const heroPieces = heroCategories
+  .map((cat) =>
+    families.find((p) => p.productType === cat && p.readyToShip && p.metalSwatches.length >= 2) ||
+    families.find((p) => p.productType === cat)
+  )
+  .filter((x): x is ProductFamily => Boolean(x));
+
+// Category stats for bento grid
+const categoryTiles = [
+  { name: 'Earrings', href: '/collections/earrings', desc: 'Diamond studs, pearl drops & hoops' },
+  { name: 'Necklaces', href: '/collections/necklaces', desc: 'Solid 14K chains & diamond solitaires' },
+  { name: 'Rings', href: '/collections/rings', desc: 'Gemstone solitaires & stacking bands' },
+  { name: 'Pendants', href: '/collections/pendants', desc: 'Architectural charms & bezel settings' },
+  { name: 'Bracelets', href: '/collections/bracelets', desc: 'Line bracelets, bangles & cuffs' },
+].map((tile) => {
+  const matching = families.filter((p) => p.productType === tile.name);
+  const sample = matching.find((p) => p.readyToShip) ?? matching[0];
+  return {
+    ...tile,
+    count: matching.length,
+    image: sample?.primaryImage ?? '',
+  };
+});
+
+// 8 curated Ready-to-Ship featured pieces across categories
+const featuredItems: CatalogIndexItem[] = [];
+const seenTypes = new Map<string, number>();
+for (const p of families) {
+  if (!p.readyToShip) continue;
+  const c = seenTypes.get(p.productType) ?? 0;
+  if (c >= 2) continue;
+  seenTypes.set(p.productType, c + 1);
+  featuredItems.push(toIndexItem(p));
+  if (featuredItems.length >= 8) break;
+}
+---
+
+<BaseLayout title={`${SITE_CONFIG.brandName} · Architectural Fine Jewelry`}>
+  <!-- Hero Section -->
+  <section class="relative overflow-hidden border-b border-zinc-200 bg-architectural-grid">
+    <div class="absolute inset-0 bg-gradient-to-b from-white/70 via-white/85 to-white"></div>
+    <div class="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+      <div class="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+        <div class="space-y-6 lg:col-span-6">
+          <div class="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1 font-mono text-[11px] font-medium text-zinc-700 shadow-xs">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+            <span>{families.length.toLocaleString()} DESIGNS · SOLID GOLD &amp; PLATINUM</span>
+          </div>
+
+          <h1 class="text-4xl font-semibold tracking-tight text-zinc-950 sm:text-5xl lg:text-[52px] lg:leading-[1.06]">
+            Precision-crafted fine jewelry, tailored to every detail.
+          </h1>
+
+          <p class="max-w-xl text-base leading-relaxed text-zinc-600">
+            Explore solid 14K &amp; 18K gold, platinum, and certified natural or lab-grown stones. Filter effortlessly by purity, carat, dispatch speed, and price.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a
+              href={withBase('/shop')}
+              class="inline-flex h-11 items-center justify-center rounded-md bg-zinc-950 px-6 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-zinc-800"
+            >
+              Explore Full Catalog →
+            </a>
+            <a
+              href={withBase('/shop?readyToShip=true')}
+              class="inline-flex h-11 items-center justify-center rounded-md border border-zinc-200 bg-white px-5 text-xs font-semibold text-zinc-950 shadow-xs transition-colors hover:border-zinc-400 hover:bg-zinc-50"
+            >
+              Shop Ready to Ship
+            </a>
+          </div>
+
+          <div class="grid grid-cols-3 gap-4 border-t border-zinc-200/80 pt-6">
+            <div>
+              <p class="font-mono text-lg font-semibold text-zinc-950">1-Day</p>
+              <p class="text-[11px] text-zinc-500">In-stock dispatch</p>
+            </div>
+            <div>
+              <p class="font-mono text-lg font-semibold text-zinc-950">${SITE_CONFIG.freeShippingThreshold}+</p>
+              <p class="text-[11px] text-zinc-500">Free insured shipping</p>
+            </div>
+            <div>
+              <p class="font-mono text-lg font-semibold text-zinc-950">{SITE_CONFIG.returnDays}-Day</p>
+              <p class="text-[11px] text-zinc-500">Returns &amp; exchanges</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4-Card Bento Hero Showcase -->
+        <div class="grid grid-cols-2 gap-3.5 lg:col-span-6">
+          {heroPieces.map((piece) => (
+            <a
+              href={withBase(`/products/${piece.slug}`)}
+              class="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_3px_rgba(9,9,11,0.04)] transition-all hover:border-zinc-400 hover:shadow-md"
+            >
+              <div class="flex items-center justify-between gap-2 font-mono text-[10px] text-zinc-500">
+                <span class="uppercase">{piece.productType}</span>
+                <span class="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-800">{formatPrice(piece.minPrice)}</span>
+              </div>
+              <div class="my-3 flex aspect-[4/3] items-center justify-center">
+                <img
+                  src={piece.primaryImage}
+                  alt={piece.title}
+                  class="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                />
+              </div>
+              <div>
+                <p class="line-clamp-1 text-xs font-semibold text-zinc-950 group-hover:underline">
+                  {piece.title}
+                </p>
+                <p class="mt-0.5 font-mono text-[10px] text-zinc-400">
+                  {piece.metalSwatches.length} finishes · {piece.variantCount} options
+                </p>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Monochrome Trust Strip -->
+  <section class="border-b border-zinc-200 bg-zinc-50">
+    <div class="mx-auto grid max-w-7xl grid-cols-2 divide-y divide-zinc-200 px-4 sm:px-6 md:grid-cols-4 md:divide-x md:divide-y-0 lg:px-8">
+      <div class="px-4 py-4">
+        <p class="text-xs font-semibold text-zinc-950">Solid Precious Metals</p>
+        <p class="mt-0.5 text-[11px] text-zinc-500">10K, 14K, 18K gold, platinum &amp; .925 silver</p>
+      </div>
+      <div class="px-4 py-4">
+        <p class="text-xs font-semibold text-zinc-950">Transparent Specifications</p>
+        <p class="mt-0.5 text-[11px] text-zinc-500">Exact gram weight, carat &amp; stone origin</p>
+      </div>
+      <div class="px-4 py-4">
+        <p class="text-xs font-semibold text-zinc-950">Insured Express Delivery</p>
+        <p class="mt-0.5 text-[11px] text-zinc-500">Complimentary over ${SITE_CONFIG.freeShippingThreshold}</p>
+      </div>
+      <div class="px-4 py-4">
+        <p class="text-xs font-semibold text-zinc-950">{SITE_CONFIG.returnDays}-Day Guarantee</p>
+        <p class="mt-0.5 text-[11px] text-zinc-500">Hassle-free returns &amp; exchanges</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Shop by Category -->
+  <section class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <div class="flex items-end justify-between gap-4">
+      <div>
+        <p class="font-mono text-[11px] uppercase tracking-wider text-zinc-500">Browse by Silhouette</p>
+        <h2 class="mt-1 text-2xl font-semibold tracking-tight text-zinc-950">Core Categories</h2>
+      </div>
+      <a href={withBase('/shop')} class="text-xs font-medium text-zinc-950 hover:underline">View all categories →</a>
+    </div>
+
+    <div class="mt-6 grid grid-cols-2 gap-4 md:grid-cols-5">
+      {categoryTiles.map((cat) => (
+        <a
+          href={withBase(cat.href)}
+          class="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 transition-all hover:border-zinc-400 hover:shadow-sm"
+        >
+          <div class="flex items-center justify-between font-mono text-[10px] text-zinc-500">
+            <span>{cat.count} STYLES</span>
+            <span class="transition-transform group-hover:translate-x-0.5">→</span>
+          </div>
+          <div class="my-4 flex aspect-square items-center justify-center rounded-lg bg-zinc-50 p-4">
+            <img
+              src={cat.image}
+              alt={cat.name}
+              loading="lazy"
+              class="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+            />
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold text-zinc-950">{cat.name}</h3>
+            <p class="mt-0.5 line-clamp-1 text-[11px] text-zinc-500">{cat.desc}</p>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- Ready to Ship Featured Grid -->
+  <section class="border-y border-zinc-200 bg-zinc-50/60 py-14">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p class="font-mono text-[11px] uppercase tracking-wider text-emerald-700">1-Day Dispatch</p>
+          <h2 class="mt-1 text-2xl font-semibold tracking-tight text-zinc-950">Ready to Ship Favorites</h2>
+          <p class="mt-1 text-xs text-zinc-500">Preview metallic finishes directly on each card or open Quick View.</p>
+        </div>
+        <a
+          href={withBase('/shop?readyToShip=true')}
+          class="inline-flex h-9 items-center rounded-md border border-zinc-200 bg-white px-4 text-xs font-medium text-zinc-950 hover:bg-zinc-50"
+        >
+          Shop All Ready to Ship →
+        </a>
+      </div>
+
+      <div class="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+        {featuredItems.map((item) => (
+          <ProductCard client:visible item={item} />
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Curated Collections -->
+  <section class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <div class="flex items-end justify-between gap-4">
+      <div>
+        <p class="font-mono text-[11px] uppercase tracking-wider text-zinc-500">Curated Edits</p>
+        <h2 class="mt-1 text-2xl font-semibold tracking-tight text-zinc-950">Collections by Stone &amp; Craft</h2>
+      </div>
+    </div>
+
+    <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {curatedCollections.map((col) => (
+        <a
+          href={withBase(`/shop?${col.data.filterQuery}`)}
+          class="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-6 transition-all hover:border-zinc-950"
+        >
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+              {col.data.eyebrow}
+            </p>
+            <h3 class="mt-2 text-base font-semibold text-zinc-950 group-hover:underline">
+              {col.data.title}
+            </h3>
+            <p class="mt-1.5 text-xs leading-relaxed text-zinc-600">
+              {col.data.description}
+            </p>
+          </div>
+          <span class="mt-5 inline-flex items-center gap-1 font-mono text-[11px] font-medium text-zinc-950">
+            Filter Collection →
+          </span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- Material & Stone Transparency Guide -->
+  <section class="border-t border-zinc-200 bg-zinc-50 py-14">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div class="rounded-xl border border-zinc-200 bg-white p-6">
+          <span class="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-700">
+            STONE ORIGIN
+          </span>
+          <h3 class="mt-3 text-lg font-semibold text-zinc-950">Natural vs. Lab-Grown Stones</h3>
+          <p class="mt-2 text-xs leading-relaxed text-zinc-600">
+            Every gemstone in our catalog is explicitly labeled by origin—Natural, Lab-Grown, or Cultured—so you can filter and compare optical brilliance, price, and sourcing effortlessly.
+          </p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <a
+              href={withBase('/shop?stoneOrigin=Natural')}
+              class="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-900 hover:border-zinc-400"
+            >
+              Shop Natural Stones
+            </a>
+            <a
+              href={withBase('/shop?stoneOrigin=Lab-Grown')}
+              class="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-900 hover:border-zinc-400"
+            >
+              Shop Lab-Grown Fine
+            </a>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-zinc-200 bg-white p-6">
+          <span class="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-700">
+            METAL PURITY
+          </span>
+          <h3 class="mt-3 text-lg font-semibold text-zinc-950">14K Gold, Platinum &amp; .925 Silver</h3>
+          <p class="mt-2 text-xs leading-relaxed text-zinc-600">
+            Switch between 14K Yellow, White, Rose Gold, 18K Gold, Platinum, and Sterling Silver directly on product cards and configurators with live gram weights and availability.
+          </p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <a
+              href={withBase('/shop?metal=14K+Yellow+Gold')}
+              class="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-900 hover:border-zinc-400"
+            >
+              14K Yellow Gold
+            </a>
+            <a
+              href={withBase('/shop?metal=Platinum')}
+              class="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-900 hover:border-zinc-400"
+            >
+              Platinum
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

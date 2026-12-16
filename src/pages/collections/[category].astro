@@ -1,0 +1,61 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CatalogExplorer from '@/components/catalog/CatalogExplorer.svelte';
+import { SITE_CONFIG } from '@/config/site';
+
+export function getStaticPaths() {
+  return [
+    {
+      params: { category: 'earrings' },
+      props: {
+        categoryName: 'Earrings',
+        heading: 'Earrings & Diamond Studs',
+        subheading: 'Four-prong diamond studs, pearl buttons, gemstone drops, and hinged hoops.',
+      },
+    },
+    {
+      params: { category: 'necklaces' },
+      props: {
+        categoryName: 'Necklaces',
+        heading: 'Necklaces & Solid Chains',
+        subheading: 'Omega, rope, cable, box, and solitaire necklaces in custom lengths.',
+      },
+    },
+    {
+      params: { category: 'rings' },
+      props: {
+        categoryName: 'Rings',
+        heading: 'Rings & Gemstone Solitaires',
+        subheading: 'Natural and lab-grown diamond and gemstone rings across 14K gold and platinum.',
+      },
+    },
+    {
+      params: { category: 'pendants' },
+      props: {
+        categoryName: 'Pendants',
+        heading: 'Pendants & Charms',
+        subheading: 'Architectural solitaire pendants, medallions, and fine gemstone drops.',
+      },
+    },
+    {
+      params: { category: 'bracelets' },
+      props: {
+        categoryName: 'Bracelets',
+        heading: 'Bracelets & Line Bangles',
+        subheading: 'Diamond line bracelets, solid gold chain bracelets, and hinged bangles.',
+      },
+    },
+  ];
+}
+
+const { categoryName, heading, subheading } = Astro.props;
+---
+
+<BaseLayout title={`${heading} · ${SITE_CONFIG.brandName}`}>
+  <CatalogExplorer
+    client:load
+    initialCategory={categoryName}
+    heading={heading}
+    subheading={subheading}
+  />
+</BaseLayout>

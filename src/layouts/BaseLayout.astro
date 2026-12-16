@@ -1,0 +1,70 @@
+---
+import '@/styles/global.css';
+import { SITE_CONFIG, getSnipcartApiKey } from '@/config/site';
+import AnnouncementBar from '@/components/layout/AnnouncementBar.svelte';
+import Header from '@/components/layout/Header.astro';
+import Footer from '@/components/layout/Footer.astro';
+import CartDrawer from '@/components/cart/CartDrawer.svelte';
+import WishlistDrawer from '@/components/cart/WishlistDrawer.svelte';
+import QuickViewModal from '@/components/catalog/QuickViewModal.svelte';
+import SearchDialog from '@/components/catalog/SearchDialog.svelte';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = `${SITE_CONFIG.brandName} · ${SITE_CONFIG.tagline}`,
+  description = SITE_CONFIG.description,
+} = Astro.props;
+
+const snipcartKey = getSnipcartApiKey();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    {snipcartKey && (
+      <link rel="stylesheet" href="https://cdn.snipcart.com/themes/v3.7.1/default/snipcart.css" />
+    )}
+  </head>
+  <body class="bg-white text-zinc-950 antialiased selection:bg-zinc-950 selection:text-white">
+    <AnnouncementBar client:load />
+    <Header />
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <Footer />
+
+    <CartDrawer client:idle />
+    <WishlistDrawer client:idle />
+    <QuickViewModal client:idle />
+    <SearchDialog client:idle />
+
+    {snipcartKey && (
+      <>
+        <div
+          hidden
+          id="snipcart"
+          data-api-key={snipcartKey}
+          data-config-modal-style="side"
+          data-currency="usd"
+        ></div>
+        <script async src="https://cdn.snipcart.com/themes/v3.7.1/default/snipcart.js"></script>
+      </>
+    )}
+  </body>
+</html>

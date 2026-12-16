@@ -1,0 +1,9 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CatalogExplorer from '@/components/catalog/CatalogExplorer.svelte';
+import { SITE_CONFIG } from '@/config/site';
+---
+
+<BaseLayout title={`Shop All Fine Jewelry · ${SITE_CONFIG.brandName}`}>
+  <CatalogExplorer client:load />
+</BaseLayout>

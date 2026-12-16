@@ -1,0 +1,105 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProductConfigurator from '@/components/product/ProductConfigurator.svelte';
+import ProductCard from '@/components/catalog/ProductCard.svelte';
+import { SITE_CONFIG } from '@/config/site';
+import type { CatalogIndexItem, ProductFamily } from '@/lib/schemas';
+import { withBase } from '@/lib/url';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('products');
+  return entries.map((entry) => ({
+    params: { slug: entry.data.slug },
+    props: { product: entry.data },
+  }));
+}
+
+interface Props {
+  product: ProductFamily;
+}
+
+const { product } = Astro.props;
+
+const allEntries = await getCollection('products');
+const related: CatalogIndexItem[] = [];
+for (const entry of allEntries) {
+  const p = entry.data;
+  if (p.slug === product.slug) continue;
+  if (p.productType === product.productType || (product.stoneGroup !== 'Metal Only' && p.stoneGroup === product.stoneGroup)) {
+    related.push({
+      slug: p.slug,
+      series: p.series,
+      title: p.title,
+      productType: p.productType,
+      line: p.line,
+      subCategory: p.subCategory,
+      primaryStone: p.primaryStone,
+      stoneOrigin: p.stoneOrigin,
+      stoneGroup: p.stoneGroup,
+      minPrice: p.minPrice,
+      maxPrice: p.maxPrice,
+      readyToShip: p.readyToShip,
+      inStockCount: p.inStockCount,
+      ringSizable: p.ringSizable,
+      hasVideo: p.hasVideo,
+      minLeadTimeDays: p.minLeadTimeDays,
+      metals: p.metals,
+      metalSwatches: p.metalSwatches,
+      defaultSku: p.defaultSku,
+      primaryImage: p.primaryImage,
+      secondaryImage: p.secondaryImage,
+      variantCount: p.variantCount,
+    });
+    if (related.length >= 4) break;
+  }
+}
+
+const categorySlug = product.productType.toLowerCase().replace(/\s+/g, '-');
+const hasCollectionRoute = ['earrings', 'necklaces', 'rings', 'pendants', 'bracelets'].includes(categorySlug);
+---
+
+<BaseLayout
+  title={`${product.title} · ${SITE_CONFIG.brandName}`}
+  description={`${product.title} available in ${product.metals.join(', ')}. ${product.variantCount} configurations starting at $${product.minPrice}.`}
+>
+  <article class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <!-- Breadcrumbs -->
+    <nav aria-label="Breadcrumb" class="mb-6 flex flex-wrap items-center gap-2 font-mono text-[11px] text-zinc-500">
+      <a href={withBase('/')} class="hover:text-zinc-950">Home</a>
+      <span>/</span>
+      <a href={withBase(hasCollectionRoute ? `/collections/${categorySlug}` : `/shop?category=${encodeURIComponent(product.productType)}`)} class="hover:text-zinc-950">
+        {product.productType}
+      </a>
+      <span>/</span>
+      <span class="truncate text-zinc-950">{product.title}</span>
+    </nav>
+
+    <ProductConfigurator client:load product={product} />
+
+    {related.length > 0 && (
+      <section class="mt-16 border-t border-zinc-200 pt-12">
+        <div class="flex items-end justify-between gap-4">
+          <div>
+            <p class="font-mono text-[11px] uppercase tracking-wider text-zinc-500">Curated Pairings</p>
+            <h2 class="mt-1 text-xl font-semibold tracking-tight text-zinc-950">
+              Complete the Collection
+            </h2>
+          </div>
+          <a
+            href={withBase(hasCollectionRoute ? `/collections/${categorySlug}` : '/shop')}
+            class="text-xs font-medium text-zinc-950 hover:underline"
+          >
+            View more {product.productType} →
+          </a>
+        </div>
+
+        <div class="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+          {related.map((item) => (
+            <ProductCard client:visible item={item} />
+          ))}
+        </div>
+      </section>
+    )}
+  </article>
+</BaseLayout>
